@@ -1,0 +1,68 @@
+[package]
+name = "fuse3"
+version = "0.6.1"
+authors = ["Sherlock Holo <sherlockya@gmail.com>"]
+edition = "2021"
+readme = "README.md"
+keywords = ["fuse", "filesystem", "system", "bindings"]
+categories = ["api-bindings", "filesystem"]
+license = "MIT"
+repository = "https://github.com/Sherlock-Holo/fuse3"
+description = "FUSE user-space library async version implementation."
+rust-version = "1.63"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[workspace]
+members = [".", "examples"]
+
+[features]
+tokio-runtime = ["tokio"]
+async-std-runtime = ["async-std", "async-io"]
+file-lock = []
+unprivileged = ["nix/socket", "which"]
+doc = ["file-lock", "unprivileged", "tokio-runtime"]
+
+[dependencies]
+futures-util = { version = "0.3", features = ["sink"] }
+futures-channel = { version = "0.3", features = ["sink"] }
+async-trait = "0.1"
+cstr = "0.2"
+libc = "0.2"
+bincode = "1"
+serde = { version = "1", features = ["derive"] }
+# TODO(https://fxbug.dev/106164) This is a Google change in our fuse3 fork
+# This specific version of nix is set to make cargo-gnaw
+# pull in the correct version of nix.
+# See: https://github.com/Sherlock-Holo/fuse3/pull/64.
+nix = { version = "0.29", default-features = false, features = ["fs", "mount", "user"] }
+which = { version = "4", optional = true }
+async-io = { version = "1", optional = true }
+bytes = "1"
+slab = "0.4"
+tracing = "0.1"
+
+[dependencies.async-std]
+version = "1"
+features = ["unstable"]
+optional = true
+
+[dependencies.tokio]
+# TODO(https://fxbug.dev/106164) This is a Google change in our fuse3 fork
+# This specific version of tokio is defined because of
+# its usages in other places in Fuchsia.
+version = "1"
+# TODO(https://fxbug.dev/106164) This is a Google change in our fuse3 fork
+# Gnaw does not support target-specific features for now.
+# The features are manually configured in //third_party/rust_crates/Cargo.toml.
+# features = ["fs", "rt", "sync", "net"]
+optional = true
+
+[package.metadata.docs.rs]
+features = [ "doc" ]
+targets = [
+  "i686-unknown-freebsd",
+  "i686-unknown-linux-gnu",
+  "x86_64-unknown-freebsd",
+  "x86_64-unknown-linux-gnu",
+]

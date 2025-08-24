@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "content": {
+    "files": {
+      "meta/realm_builder_server.cm": {
+        "hash": "d9e9518710a5aff8a620b626247341a674b977740242c315f8675f08f5d86320"
+      }
+    }
+  }
+}

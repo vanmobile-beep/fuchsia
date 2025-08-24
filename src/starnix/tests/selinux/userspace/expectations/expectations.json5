@@ -1,0 +1,38 @@
+// Copyright 2025 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    actions: [
+        {
+            type: "expect_pass",
+            matchers: [
+                "*",
+            ],
+        },
+        {
+            type: "expect_failure",
+            matchers: [
+                // TODO: https://fxbug.dev/422968534 - Make (SE)Starnix match the (SE)Linux behavior
+                // regarding opening binder.
+                "BinderTest.OpenBinderNoTestDomain",
+                "BinderTest.OpenBinderWithTestDomain",
+                "ContextManagerPermission/ContextManagerPermission.BecomeServiceManager/0",
+                "ContextManagerPermission/ContextManagerPermission.BecomeServiceManager/1",
+                "CallPermission/CallPermission.DoCall/0",
+                "CallPermission/CallPermission.DoCall/1",
+
+                // TODO: https://fxbug.dev/322843830 - Make (SE)Starnix match the (SE)Linux behavior
+                // demonstrated in this test.
+                "InheritTest.ExecutableFdRemappedToNull",
+
+                // TODO: https://fxbug.dev/361552580 - Fix SELinuxFS API handling of unknown policy class Ids.
+                "SeLinuxFsCreate.InvalidComputeCreateClassId",
+                "SeLinuxFsAccess.UnknownClassIdIsAccepted",
+
+                // TODO: https://fxbug.dev/361552580 - Fix SELinuxFS API validation of fields.
+                "SeLinuxFsAccess.ClassIdMayHaveTrailingNonNumericData",
+                "SeLinuxFsAccess.FourthArgumentIsNotValidated",
+            ],
+        },
+    ],
+}

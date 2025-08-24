@@ -1,0 +1,758 @@
+# Copyright 2023 The Fuchsia Authors. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/components.gni")
+import("//build/test.gni")
+import("//build/testing/host_test.gni")
+import("//build/testing/host_test_data.gni")
+import("//src/lib/testing/expectation/generated_expectations_file.gni")
+import("//src/starnix/build/args.gni")
+import("//src/starnix/build/starnix_container_config_component.gni")
+import("//src/starnix/kernel/starnix.gni")
+import("//src/starnix/tests/build/starnix_linux_test_component.gni")
+import("//src/starnix/tests/environments.gni")
+import("//src/starnix/tests/starnix_test_subpackages.gni")
+
+# We want to use a newer sysroot than is available by default in $host_toolchain.
+_host_linux_toolchain = "//build/toolchain:linux_$host_cpu"
+
+# syscall tests that can be run on both arch32 and arch64.
+syscall_tests = [
+  # go/keep-sorted start
+
+  "abort_test",
+  "ashmem_test",
+  "aspace_test",
+  "binder_test",
+  "bpf_test",
+  "capabilities_test",
+  "cgroup_freezer_test",
+  "cgroup_test",
+  "custom_artifact_test",
+  "epoll_test",
+  "extended_pstate_test",
+  "fallocate_test",
+  "fcntl_test",
+  "fs_test",
+  "fsverity_test",
+  "fuchsia_network_monitor_fs_test",
+  "fuse_test",
+  "futex_test",
+  "getrandom_test",
+  "io_uring_test",
+  "loop_test",
+  "memfd_test",
+  "mmap_test",
+  "mount_test",
+  "overlayfs_test",
+  "perf_event_open_test",
+  "pidfd_test",
+  "pipe_test",
+  "poll_test",
+  "prctl_test",
+  "process_mrelease_test",
+  "procfs_mem_test",
+  "procfs_test",
+  "ptrace_test",
+  "read_write_test",
+  "reboot_test",
+  "restart_read_test",
+  "rlimit_test",
+  "sched_test",
+  "seccomp_test",
+  "sendfile_test",
+  "setpriority_test",
+  "signal_handling_test",
+  "socket_test",
+  "suid_test",
+  "sw_breakpoint_test",
+  "symlink_test",
+  "sysctl_test",
+  "sysfs_kernel_test",
+  "sysfs_power_test",
+  "syslog_test",
+  "task_test",
+  "terminal_test",
+  "test_helper_test",
+  "thread_group_lifecycle_test",
+  "time_test",
+  "timerfd_test",
+  "timers_test",
+  "tmpfs_test",
+  "trivial_test",
+  "tun_test",
+  "uio_test",
+  "userfaultfd_test",
+  "vdso_test",
+  "vmsplice_test",
+  "waitpid_exit_signal_test",
+  "waitpid_flags_test",
+
+  # go/keep-sorted end
+]
+
+syscall_tests_etc = [
+  {
+    name = "exit_test"
+
+    # Test exit without running at_exit and this mislead sanitizers.
+    disable_sanitizers_on_host = true
+  },
+  {
+    name = "input_test"
+    container_config = {
+      extra_features = [ "framebuffer" ]
+    }
+  },
+  {
+    name = "ioctl_test"
+    container_config = {
+      extra_features = [ "framebuffer" ]
+    }
+  },
+  {
+    name = "touch_standby_test"
+    container_config = {
+      extra_features = [ "framebuffer" ]
+    }
+  },
+  {
+    name = "udev_test"
+    container_config = {
+      extra_features = [ "framebuffer" ]
+    }
+  },
+]
+
+if (target_cpu == "x64") {
+  # TODO(https://fxbug.dev/42059962): arm64 emulator does not have Vulkan support yet.
+  # This test requires test-ui-stack.
+  syscall_tests_etc += [
+    {
+      name = "uinput_test"
+      container_config = {
+        extra_features = [ "framebuffer" ]
+      }
+    },
+  ]
+}
+
+mlock_onfault_behaviors = [
+  true,
+  false,
+]
+mlock_pin_flavors = [
+  "noop",
+  "shadow_process",
+  "vmar_always_need",
+]
+
+foreach(onfault_behavior, mlock_onfault_behaviors) {
+  foreach(pin_flavor, mlock_pin_flavors) {
+    if (onfault_behavior) {
+      onfault_str = "_always_onfault"
+    } else {
+      onfault_str = ""
+    }
+    syscall_tests_etc += [
+      {
+        name = "mlock_test${onfault_str}_${pin_flavor}_pin"
+        sources = [ "mlock_test.cc" ]
+
+        # Sanitizer runtimes stub out mlock() because it is incompatible with their virtual memory
+        # management.
+        disable_sanitizers_on_host = true
+        container_config = {
+          mlock_always_onfault = onfault_behavior
+          mlock_pin_flavor = pin_flavor
+        }
+      },
+    ]
+  }
+}
+
+all_test_names = syscall_tests
+foreach(test_def, syscall_tests_etc) {
+  all_test_names += [ test_def.name ]
+}
+
+group("tests") {
+  testonly = true
+  deps = [ ":starnix_syscalls_cpp_tests" ]
+  if (starnix_enable_arch32) {
+    deps += [ ":starnix_arch32_syscalls_cpp_tests" ]
+  }
+  if (starnix_linux_syscall_tests) {
+    deps += [ ":linux_syscalls_cpp_tests" ]
+  }
+  if (host_os == "linux" && host_cpu == "x64") {
+    foreach(test_name, all_test_names) {
+      deps += [
+        # These are Linux tests, so we can run them as host tests on our host Linux bot.
+        ":starnix_${test_name}_baseline($host_toolchain)",
+      ]
+    }
+  }
+}
+
+if (is_host) {
+  host_test_data("host_runtime_deps") {
+    sources = [
+      get_label_info(
+              ":extended_pstate_initial_state_child($_host_linux_toolchain)",
+              "root_out_dir") + "/extended_pstate_initial_state_child",
+      get_label_info(":syscall_test_exec_child($_host_linux_toolchain)",
+                     "root_out_dir") + "/syscall_test_exec_child",
+      get_label_info(":ptrace_test_exec_child($_host_linux_toolchain)",
+                     "root_out_dir") + "/ptrace_test_exec_child",
+      get_label_info(":signal_handling_test_exec_child($_host_linux_toolchain)",
+                     "root_out_dir") + "/signal_handling_test_exec_child",
+      get_label_info(":suid_test_exec_child($_host_linux_toolchain)",
+                     "root_out_dir") + "/suid_test_exec_child",
+      get_label_info("test_programs:print_helper($_host_linux_toolchain)",
+                     "root_out_dir") + "/print_helper",
+      get_label_info("test_programs:clone_exec_helper($_host_linux_toolchain)",
+                     "root_out_dir") + "/clone_exec_helper",
+    ]
+    deps = [
+      ":extended_pstate_initial_state_child($_host_linux_toolchain)",
+      ":ptrace_test_exec_child($_host_linux_toolchain)",
+      ":signal_handling_test_exec_child($_host_linux_toolchain)",
+      ":suid_test_exec_child($_host_linux_toolchain)",
+      ":syscall_test_exec_child($_host_linux_toolchain)",
+      "test_programs:clone_exec_helper($_host_linux_toolchain)",
+      "test_programs:print_helper($_host_linux_toolchain)",
+    ]
+  }
+}
+
+source_set("test_utils") {
+  testonly = true
+
+  sources = [
+    "capabilities_helper.cc",
+    "capabilities_helper.h",
+    "fault_test.h",
+    "fault_test_suite.h",
+    "proc_test_base.h",
+    "syscall_matchers.h",
+    "task_test.h",
+    "test_helper.cc",
+    "test_helper.h",
+  ]
+  public_deps = [
+    "//third_party/googletest:gmock",
+    "//third_party/googletest:gtest",
+  ]
+  deps = [ "//src/lib/fxl" ]
+  configs += [ "//build/config:rtti" ]
+}
+
+if (current_cpu == "x64" || current_cpu == "arm64") {
+  resource("fuse_overlayfs") {
+    sources = []
+    if (current_cpu == "x64") {
+      sources += [ "//prebuilt/starnix/fuse-overlayfs-amd64/fuse-overlayfs" ]
+    }
+    if (current_cpu == "arm64") {
+      sources += [ "//prebuilt/starnix/fuse-overlayfs-arm64/fuse-overlayfs" ]
+    }
+    outputs = [ "data/tests/deps/fuse-overlayfs" ]
+  }
+} else {
+  group("fuse_overlayfs") {
+  }
+}
+
+resource("simple_ext4_image") {
+  sources = [
+    "data/hello_world.txt",
+    "data/simple_ext4.img",
+  ]
+  outputs = [ "data/tests/deps/{{source_file_part}}" ]
+}
+
+config("march") {
+  if (current_cpu == "riscv64") {
+    # Keep `march` consistent with the value used by Android, see
+    # https://cs.android.com/android/platform/superproject/+/master:build/soong/cc/config/riscv64_device.go;drc=726b001ae1a3388f65b571350bef4d373a3768c8;l=36
+    cflags = [ "-march=rv64gcv_zba_zbb_zbs" ]
+  }
+}
+
+template("syscall_test") {
+  test_name = invoker.test_name
+  _disable_sanitizers_on_host = false
+  if (defined(invoker.disable_sanitizers_on_host)) {
+    _disable_sanitizers_on_host = invoker.disable_sanitizers_on_host
+  }
+
+  _test_sources = []
+  if (defined(invoker.sources)) {
+    _test_sources = invoker.sources
+  } else {
+    _test_sources = [ "${test_name}.cc" ]
+  }
+
+  _container_config = {
+  }
+  if (defined(invoker.container_config)) {
+    _container_config = invoker.container_config
+  }
+
+  _container_config_component = "${target_name}_config"
+  starnix_container_config_component(_container_config_component) {
+    config = _container_config
+  }
+
+  _container_config_shard_label = "${_container_config_component}_shard"
+  _container_config_shard = "${target_gen_dir}/${target_name}_config.shard.cml"
+  starnix_container_config_offers(_container_config_shard_label) {
+    output = _container_config_shard
+    offer_from = "#config"
+    offer_to = "#container"
+  }
+
+  # Generate the manifest
+  _manifest_label = "${target_name}.cml"
+  _manifest_file = "$target_gen_dir/${_manifest_label}"
+  generated_file(_manifest_label) {
+    outputs = [ _manifest_file ]
+    output_conversion = "json"
+    _program = {
+      binary = "data/tests/${test_name}_bin"
+    }
+
+    # If we're targeting a different kernel, the binary should be prefixed with the target kernel,
+    # and we'll add a field to the program to indicate the target kernel. This field will later be
+    # consumed within the Starnix test runner to handle as appropriate.
+    if (defined(invoker.test_target_kernel)) {
+      _program.binary =
+          "data/tests/${invoker.test_target_kernel}_${test_name}_bin"
+      _program.test_target_kernel = invoker.test_target_kernel
+    }
+    contents = {
+      include = [
+        rebase_path(_container_config_shard, root_build_dir),
+        "//src/starnix/tests/syscalls/cpp/meta/syscalls_cpp_test.cml",
+      ]
+      program = _program
+      children = [
+        {
+          name = "config"
+          url = "#meta/${_container_config_component}.cm"
+        },
+      ]
+    }
+
+    deps = [ ":${_container_config_shard_label}" ]
+  }
+
+  _target_test_label = "${target_name}_bin"
+  _host_test_label = "starnix_${target_name}_host"
+  if (is_linux) {
+    _test_deps = [
+      ":test_utils",
+      "//sdk/lib/fit",
+      "//src/lib/fxl",
+      "//src/lib/fxl/test:gtest_main",
+      "//third_party/googletest:gmock",
+      "//third_party/googletest:gtest",
+      "//zircon/system/ulib/fbl",
+    ]
+    if (current_cpu != "arm") {
+      _test_deps += [ "//sdk/fidl/fuchsia.fs:fuchsia.fs_cpp" ]
+    }
+    _test_configs = [
+      "//build/config:rtti",
+      "//build/config:thread_safety_annotations",
+
+      # TODO(https://fxbug.dev/42085293): delete the below and fix compiler warnings
+      "//build/config:Wno-vla-cxx-extension",
+
+      # TODO(b/307959737): Compile syscall test on target with the bionic toolchain and then move this
+      # to the bionic toolchain.
+      ":march",
+
+      # TODO(b/331282813): 'ENODATA' is deprecated in ISO C++, disable the warning for now.
+      "//build/config:Wno-deprecated-pragma",
+    ]
+
+    test(_target_test_label) {
+      # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+      exclude_toolchain_tags = [ "instrumented" ]
+      sources = _test_sources
+      deps = _test_deps
+      configs += _test_configs
+    }
+
+    test(_host_test_label) {
+      if (_disable_sanitizers_on_host) {
+        exclude_toolchain_tags = [ "instrumented" ]
+      }
+      sources = _test_sources
+      deps = _test_deps
+      configs += _test_configs
+    }
+  } else {
+    not_needed([
+                 "_target_test_label",
+                 "_host_test_label",
+                 "_disable_sanitizers_on_host",
+               ])
+  }
+
+  if (is_host) {
+    host_test("starnix_${target_name}_baseline") {
+      binary_path =
+          get_label_info(":${_host_test_label}($_host_linux_toolchain)",
+                         "root_out_dir") + "/$_host_test_label"
+      deps = [
+        ":${_host_test_label}($_host_linux_toolchain)",
+        ":host_runtime_deps",
+      ]
+    }
+  }
+
+  starnix_linux_test_component(target_name) {
+    test_label = ":${_target_test_label}"
+    test_binary = _target_test_label
+    manifest = _manifest_file
+    deps = [
+      ":${_manifest_label}",
+      ":fuse_overlayfs",
+      ":ptrace_test_exec_child_resource($target_linux_toolchain)",
+      ":signal_handling_test_exec_child_resource($target_linux_toolchain)",
+      ":simple_ext4_image",
+      ":suid_test_exec_child_resource($target_linux_toolchain)",
+      ":syscall_test_exec_child_resource($target_linux_toolchain)",
+      "test_programs:clone_exec_helper_resource($target_linux_toolchain)",
+      "test_programs:print_helper_resource($target_linux_toolchain)",
+    ]
+    uses_expectations = true
+    generated_expectations = ":syscalls_cpp_test_expectations"
+    test_type = "starnix"
+
+    if (defined(invoker.custom_expectations)) {
+      generated_expectations = invoker.custom_expectations
+    }
+  }
+
+  if (starnix_enable_arch32) {
+    starnix_linux_test_component("${target_name}_arch32") {
+      test_toolchain = target_linux_arch32_toolchain
+      test_label = ":${_target_test_label}"
+      test_binary = _target_test_label
+      manifest = _manifest_file
+      deps = [
+        ":${_manifest_label}",
+        ":fuse_overlayfs",
+        ":ptrace_test_exec_child_resource($target_linux_arch32_toolchain)",
+        ":signal_handling_test_exec_child_resource($target_linux_arch32_toolchain)",
+        ":simple_ext4_image",
+        ":suid_test_exec_child_resource($target_linux_arch32_toolchain)",
+        ":syscall_test_exec_child_resource($target_linux_arch32_toolchain)",
+        "test_programs:clone_exec_helper_resource($target_linux_arch32_toolchain)",
+        "test_programs:print_helper_resource($target_linux_arch32_toolchain)",
+      ]
+      uses_expectations = true
+      generated_expectations =
+          ":syscalls_cpp_test_expectations($target_linux_arch32_toolchain)"
+      test_type = "starnix"
+
+      if (defined(invoker.custom_expectations)) {
+        generated_expectations =
+            "($invoker.custom_expectations)($target_linux_arch32_toolchain)"
+      }
+    }
+  }
+}
+
+foreach(test_name, syscall_tests) {
+  syscall_test(test_name) {
+    test_name = test_name
+  }
+}
+
+foreach(test_def, syscall_tests_etc) {
+  syscall_test(test_def.name) {
+    test_name = test_def.name
+    forward_variables_from(test_def, "*", [ "name" ])
+  }
+}
+
+test("crash") {
+  # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+  exclude_toolchain_tags = [ "asan" ]
+  sources = [ "crash.cc" ]
+  deps = [
+    "//src/lib/fxl/test:gtest_main",
+    "//third_party/googletest:gtest",
+  ]
+}
+
+if (is_linux) {
+  executable("extended_pstate_initial_state_child") {
+    testonly = true
+    emit_tool_path = false
+
+    # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+    exclude_toolchain_tags = [ "instrumented" ]
+    sources = [ "extended_pstate_initial_state_child.cc" ]
+
+    # This binary does not use libc or a dynamic linker since it is testing the state
+    # presented to _start.
+    disable_syslog_backend = true
+    cflags = [ "-fno-builtin" ]
+    ldflags = [
+      "-nostdlib",
+      "-nostartfiles",
+      "-static",
+    ]
+
+    configs -= [
+      "//build/config/linux:default-pie",
+      "//build/config/linux:implicit-host-libs",
+    ]
+  }
+
+  executable("ptrace_test_exec_child") {
+    testonly = true
+    emit_tool_path = false
+    sources = [ "ptrace_test_exec_child.cc" ]
+
+    # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+    exclude_toolchain_tags = [
+      "asan",
+      "coverage",
+    ]
+    deps = [ ":test_utils" ]
+  }
+
+  resource("ptrace_test_exec_child_resource") {
+    testonly = true
+    sources = [ "$root_out_dir/ptrace_test_exec_child" ]
+    outputs = [ "data/tests/deps/ptrace_test_exec_child" ]
+    deps = [ ":ptrace_test_exec_child" ]
+  }
+
+  executable("signal_handling_test_exec_child") {
+    testonly = true
+    emit_tool_path = false
+    sources = [ "signal_handling_test_exec_child.cc" ]
+
+    # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+    exclude_toolchain_tags = [
+      "asan",
+      "coverage",
+    ]
+    deps = [ ":test_utils" ]
+  }
+
+  resource("signal_handling_test_exec_child_resource") {
+    testonly = true
+    sources = [ "$root_out_dir/signal_handling_test_exec_child" ]
+    outputs = [ "data/tests/deps/signal_handling_test_exec_child" ]
+    deps = [ ":signal_handling_test_exec_child" ]
+  }
+
+  executable("syscall_test_exec_child") {
+    testonly = true
+    emit_tool_path = false
+    sources = [ "syscall_test_exec_child.cc" ]
+
+    # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+    exclude_toolchain_tags = [
+      "asan",
+      "coverage",
+    ]
+    deps = [ ":test_utils" ]
+  }
+
+  resource("syscall_test_exec_child_resource") {
+    testonly = true
+    sources = [ "$root_out_dir/syscall_test_exec_child" ]
+    outputs = [ "data/tests/deps/syscall_test_exec_child" ]
+    deps = [ ":syscall_test_exec_child" ]
+  }
+
+  executable("suid_test_exec_child") {
+    testonly = true
+    emit_tool_path = false
+    sources = [ "suid_test_exec_child.cc" ]
+
+    # TODO(https://fxbug.dev/297293167) enable ASan instrumentation for Linux binaries in Starnix
+    exclude_toolchain_tags = [
+      "asan",
+      "coverage",
+    ]
+    deps = [ ":test_utils" ]
+  }
+
+  resource("suid_test_exec_child_resource") {
+    testonly = true
+    sources = [ "$root_out_dir/suid_test_exec_child" ]
+    outputs = [ "data/tests/deps/suid_test_exec_child" ]
+    deps = [ ":suid_test_exec_child" ]
+  }
+}
+
+resource("extended_pstate_initial_state_child_resource") {
+  testonly = true
+  binary_name = "extended_pstate_initial_state_child"
+  exe_label = ":${binary_name}"
+  out_dir = get_label_info(exe_label, "root_out_dir")
+  sources = [ "${out_dir}/${binary_name}" ]
+  outputs = [ "data/tests/deps/${binary_name}" ]
+  deps = [ exe_label ]
+}
+
+generated_expectations_file("syscalls_cpp_test_expectations") {
+  includes = [
+    "expectations/syscalls_cpp_test.json5",
+    "expectations/syscalls_cpp_test_${current_cpu}.json5",
+  ]
+}
+
+generated_expectations_file("linux_cpp_test_expectations") {
+  includes = [ "expectations/linux_syscalls_cpp_test.json5" ]
+}
+
+starnix_linux_test_component("crash_test") {
+  test_label = ":crash"
+  test_binary = "crash"
+  test_type = "starnix"
+}
+
+if (starnix_linux_syscall_tests) {
+  foreach(test_name, syscall_tests) {
+    syscall_test("linux_${test_name}") {
+      test_name = test_name
+      test_target_kernel = "linux"
+      custom_expectations = ":linux_cpp_test_expectations"
+    }
+  }
+
+  foreach(test_def, syscall_tests_etc) {
+    syscall_test("linux_${test_def.name}") {
+      test_name = test_def.name
+      forward_variables_from(test_def, "*", [ "name" ])
+      test_target_kernel = "linux"
+      custom_expectations = ":linux_cpp_test_expectations"
+    }
+  }
+
+  fuchsia_test_package("linux_syscalls_cpp_tests") {
+    test_components = []
+    deps = []
+    foreach(test_name, all_test_names) {
+      test_components += [ ":linux_${test_name}" ]
+      deps += [ ":linux_${test_name}_config" ]
+    }
+
+    subpackages = starnix_test_subpackages
+    subpackages += [ "//src/starnix/containers/debian:debian_package" ]
+
+    if (target_cpu == "x64") {
+      # TODO(https://fxbug.dev/42059962): arm64 emulator does not have Vulkan support yet.
+      # Without Vulkan, test-ui-stack will stuck on Scenic startup.
+      subpackages += [ "//src/ui/testing/test_ui_stack:test-ui-stack" ]
+    }
+
+    deps += [
+      ":extended_pstate_initial_state_child_resource($target_linux_toolchain)",
+      "//src/lib/testing/expectation:expectation_comparer",
+    ]
+
+    test_specs = {
+      # TODO(https://fxbug.dev/319150842): GCE doesn't support Vulkan, so, for now, just disable all
+      # of these tests on GCE.
+      _env = basic_envs
+      _env += [ gce_env ]
+      _env -= [ gce_env ]
+      environments = _env
+
+      log_settings = {
+        # Tests exercise failure cases, so ERROR logs are expected.
+        max_severity = "ERROR"
+      }
+    }
+  }
+}
+
+fuchsia_test_package("starnix_syscalls_cpp_tests") {
+  test_components = [ ":crash_test" ]
+  deps = []
+  foreach(test_name, all_test_names) {
+    test_components += [ ":${test_name}" ]
+    deps += [ ":${test_name}_config" ]
+  }
+
+  subpackages = starnix_test_subpackages
+  subpackages += [ "//src/starnix/containers/debian:debian_package" ]
+
+  if (target_cpu == "x64") {
+    # TODO(https://fxbug.dev/42059962): arm64 emulator does not have Vulkan support yet.
+    # Without Vulkan, test-ui-stack will stuck on Scenic startup.
+    subpackages += [ "//src/ui/testing/test_ui_stack:test-ui-stack" ]
+  }
+
+  deps += [
+    ":extended_pstate_initial_state_child_resource($target_linux_toolchain)",
+    "//src/lib/testing/expectation:expectation_comparer",
+  ]
+
+  test_specs = {
+    # TODO(https://fxbug.dev/319150842): GCE doesn't support Vulkan, so, for now, just disable all
+    # of these tests on GCE.
+    _env = basic_envs
+    _env += [ gce_env ]
+    _env -= [ gce_env ]
+    environments = _env
+
+    log_settings = {
+      # Tests exercise failure cases, so ERROR logs are expected.
+      max_severity = "ERROR"
+    }
+  }
+}
+
+if (starnix_enable_arch32) {
+  fuchsia_test_package("starnix_arch32_syscalls_cpp_tests") {
+    test_components = []
+    deps = []
+    foreach(test_name, all_test_names) {
+      test_components += [ ":${test_name}_arch32" ]
+      deps += [ ":${test_name}_config" ]
+    }
+
+    subpackages = starnix_test_subpackages
+    subpackages += [ "//src/starnix/containers/debian:debian_package" ]
+
+    if (target_cpu == "x64") {
+      # TODO(https://fxbug.dev/42059962): arm64 emulator does not have Vulkan support yet.
+      # Without Vulkan, test-ui-stack will stuck on Scenic startup.
+      subpackages += [ "//src/ui/testing/test_ui_stack:test-ui-stack" ]
+    }
+
+    deps += [
+      ":extended_pstate_initial_state_child_resource($target_linux_arch32_toolchain)",
+      "//src/lib/testing/expectation:expectation_comparer",
+    ]
+
+    test_specs = {
+      # TODO(https://fxbug.dev/319150842): GCE doesn't support Vulkan, so, for now, just disable all
+      # of these tests on GCE.
+      _env = arch32_envs
+      _env += [ gce_env ]
+      _env -= [ gce_env ]
+      environments = _env
+
+      log_settings = {
+        # Tests exercise failure cases, so ERROR logs are expected.
+        max_severity = "ERROR"
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+// Copyright 2023 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    children: [
+        {
+            name: "bluetooth-core",
+            url: "fuchsia-pkg://fuchsia.com/bt-init#meta/bt-init.cm",
+            environment: "#core-env",
+        },
+    ],
+    offer: [
+        {
+            protocol: "fuchsia.power.system.ActivityGovernor",
+            from: "parent",
+            to: "#bluetooth-core",
+            availability: "optional",
+        },
+        {
+            protocol: [ "fuchsia.device.NameProvider" ],
+            from: "parent",
+            to: [ "#bluetooth-core" ],
+        },
+        {
+            protocol: [ "fuchsia.stash.SecureStore" ],
+            from: "#stash_secure",
+            to: [ "#bluetooth-core" ],
+        },
+        {
+            protocol: "fuchsia.bluetooth.snoop.Snoop",
+            from: "#bt-snoop",
+            to: [ "#bluetooth-core" ],
+            source_availability: "unknown",
+        },
+        {
+            config: "fuchsia.power.SuspendEnabled",
+            from: "parent",
+            to: "#bluetooth-core",
+        },
+        {
+            config: "fuchsia.bluetooth.LegacyPairing",
+            from: "parent",
+            to: "#bluetooth-core",
+        },
+        {
+            config: "fuchsia.bluetooth.ScoOffloadPathIndex",
+            from: "parent",
+            to: "#bluetooth-core",
+            availability: "optional",
+        },
+        {
+            // TODO(https://fxbug.dev/324273348): Remove this capability once the clients have
+            // been migrated to services. The service capability has been added below.
+            directory: "dev-class",
+            from: "parent",
+            as: "dev-bt-hci",
+            to: "#bluetooth-core",
+            subdir: "bt-hci",
+        },
+        {
+            // This service replaces the directory capability above.
+            service: "fuchsia.hardware.bluetooth.Service",
+            from: "parent",
+            to: "#bluetooth-core",
+        },
+        {
+            protocol: "fuchsia.metrics.MetricEventLoggerFactory",
+            from: "#cobalt",
+            to: [ "#bluetooth-core" ],
+        },
+        {
+            protocol: "fuchsia.scheduler.RoleManager",
+            from: "parent",
+            to: "#bluetooth-core",
+        },
+
+        // Only needed when `bt-fastpair-provider` is present, so that
+        // `bluetooth-core` can forward the offer.
+        // TODO(https://fxbug.dev/329895689): Move back to a core shard for
+        // `bt-fastpair-provider` when offer validation can handle optionally
+        // included targets.
+        {
+            storage: "data",
+            from: "self",
+            to: [ "#bluetooth-core" ],
+        },
+    ],
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <projects>
+    <project name="third_party/android/device/generic/goldfish-opengl"
+             path="third_party/android/device/generic/goldfish-opengl"
+             remote="https://fuchsia.googlesource.com/third_party/android/device/generic/goldfish-opengl"
+             revision="1d0cd5a09999ad817a51f2de100087ebc136e662"/>
+  </projects>
+</manifest>

@@ -1,0 +1,29 @@
+// Copyright 2023 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    include: [
+        "inspect/client.shard.cml",
+        "syslog/client.shard.cml",
+    ],
+    program: {
+        runner: "driver",
+        binary: "driver/network-device.so",
+        bind: "meta/bind/network-device.bindbc",
+        colocate: "true",
+        default_dispatcher_opts: [ "allow_sync_calls" ],
+        allowed_scheduler_roles: [
+            "fuchsia.devices.network.core.rx",
+            "fuchsia.devices.network.core.tx",
+        ],
+        fallback: "false",
+    },
+    use: [
+        { service: "fuchsia.hardware.network.driver.Service" },
+        {
+            // Uses banjo NetworkDeviceImpl if it's available, otherwise uses the fidl.
+            service: 'fuchsia.driver.compat.Service',
+            availability: 'optional',
+        },
+    ],
+}

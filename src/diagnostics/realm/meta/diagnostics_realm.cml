@@ -1,0 +1,56 @@
+// Copyright 2023 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    children: [
+        {
+            name: "persistence",
+            url: "fuchsia-pkg://fuchsia.com/diagnostics-persistence#meta/diagnostics-persistence.cm",
+        },
+    ],
+    offer: [
+        {
+            protocol: "fuchsia.update.Listener",
+            from: "parent",
+            to: [ "#persistence" ],
+        },
+        {
+            dictionary: "diagnostics",
+            from: "parent",
+            to: "#persistence",
+        },
+        {
+            protocol: [ "fuchsia.diagnostics.ArchiveAccessor.feedback" ],
+            from: "parent/diagnostics-accessors",
+            to: [ "#persistence" ],
+        },
+        {
+            directory: "diagnostics-persistence-config-data",
+            from: "parent",
+            as: "config-data",
+            to: "#persistence",
+        },
+        {
+            storage: "cache",
+            from: "parent",
+            to: "#persistence",
+        },
+    ],
+    expose: [
+        {
+            protocol: "fuchsia.component.Binder",
+            from: "#persistence",
+            as: "fuchsia.component.PersistenceBinder",
+        },
+        {
+            dictionary: "diagnostics-persist-capabilities",
+            from: "#persistence",
+        },
+        {
+            protocol: "fuchsia.component.Binder",
+            from: "#detect",
+            as: "fuchsia.component.DetectBinder",
+            source_availability: "unknown",
+        },
+    ],
+}

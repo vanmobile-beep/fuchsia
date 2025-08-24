@@ -1,0 +1,11 @@
+// Copyright 2021 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+using fuchsia.wlan.softmac;
+
+if fuchsia.wlan.softmac.WlanSoftmac == fuchsia.wlan.softmac.WlanSoftmac.DriverTransport {
+    true;
+} else {
+    fuchsia.wlan.softmac.Service == fuchsia.wlan.softmac.Service.DriverTransport;
+}

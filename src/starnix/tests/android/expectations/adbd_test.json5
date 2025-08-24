@@ -1,0 +1,26 @@
+// Copyright 2023 The Fuchsia Authors.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    actions: [
+        {
+            type: "expect_pass",
+            matchers: [
+                "*",
+            ],
+        },
+        {
+            type: "skip",
+            matchers: [
+                // This test hangs.
+                "FdeventTest.run_on_looper_thread_queued",
+
+                // Flaky test.
+                "LocalSocketTest.smoke",
+
+                // TODO(https://fxbug.dev/323209351): Re-enable flaky test.
+                "FdeventTest.timeout",
+            ],
+        },
+    ],
+}

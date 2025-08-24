@@ -1,0 +1,87 @@
+// Copyright 2020 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+use crate::base::{SettingInfo, SettingType};
+use crate::do_not_disturb::types::DoNotDisturbInfo;
+use crate::handler::base::Request;
+use crate::ingress::{request, watch, Scoped};
+use crate::job::source::{Error as JobError, ErrorResponder};
+use crate::job::Job;
+use fidl::endpoints::{ControlHandle, Responder};
+use fidl_fuchsia_settings::{
+    DoNotDisturbRequest, DoNotDisturbSetResponder, DoNotDisturbSetResult, DoNotDisturbSettings,
+    DoNotDisturbWatchResponder,
+};
+
+impl From<SettingInfo> for DoNotDisturbSettings {
+    fn from(response: SettingInfo) -> Self {
+        if let SettingInfo::DoNotDisturb(info) = response {
+            fidl_fuchsia_settings::DoNotDisturbSettings {
+                user_initiated_do_not_disturb: info.user_dnd,
+                night_mode_initiated_do_not_disturb: info.night_mode_dnd,
+                ..Default::default()
+            }
+        } else {
+            panic!("incorrect value sent to do_not_disturb");
+        }
+    }
+}
+
+impl ErrorResponder for DoNotDisturbSetResponder {
+    fn id(&self) -> &'static str {
+        "DoNotDisturb_Set"
+    }
+
+    fn respond(self: Box<Self>, error: fidl_fuchsia_settings::Error) -> Result<(), fidl::Error> {
+        self.send(Err(error))
+    }
+}
+
+impl request::Responder<Scoped<DoNotDisturbSetResult>> for DoNotDisturbSetResponder {
+    fn respond(self, Scoped(response): Scoped<DoNotDisturbSetResult>) {
+        let _ = self.send(response);
+    }
+}
+
+impl watch::Responder<DoNotDisturbSettings, zx::Status> for DoNotDisturbWatchResponder {
+    fn respond(self, response: Result<DoNotDisturbSettings, zx::Status>) {
+        match response {
+            Ok(settings) => {
+                let _ = self.send(&settings);
+            }
+            Err(error) => {
+                self.control_handle().shutdown_with_epitaph(error);
+            }
+        }
+    }
+}
+
+fn to_request(settings: DoNotDisturbSettings) -> Request {
+    let dnd_info = DoNotDisturbInfo {
+        user_dnd: settings.user_initiated_do_not_disturb,
+        night_mode_dnd: settings.night_mode_initiated_do_not_disturb,
+    };
+    Request::SetDnD(dnd_info)
+}
+
+impl TryFrom<DoNotDisturbRequest> for Job {
+    type Error = JobError;
+    fn try_from(req: DoNotDisturbRequest) -> Result<Self, Self::Error> {
+        // Support future expansion of FIDL
+        #[allow(unreachable_patterns)]
+        match req {
+            DoNotDisturbRequest::Set { settings, responder } => {
+                Ok(request::Work::new(SettingType::DoNotDisturb, to_request(settings), responder)
+                    .into())
+            }
+            DoNotDisturbRequest::Watch { responder } => {
+                Ok(watch::Work::new_job(SettingType::DoNotDisturb, responder))
+            }
+            _ => {
+                log::warn!("Received a call to an unsupported API: {:?}", req);
+                Err(JobError::Unsupported)
+            }
+        }
+    }
+}

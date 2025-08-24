@@ -1,0 +1,61 @@
+// Copyright 2024 The Fuchsia Authors.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    actions: [
+        {
+            type: "expect_pass",
+            matchers: [
+                "*",
+            ],
+        },
+        {
+            type: "expect_failure",
+            matchers: [
+                // keep-sorted start
+                "atsecure",
+                "binder",
+                "bounds",
+                "bpf",
+                "capable_file",
+                "capable_net",
+                "cgroupfs_label",
+                "checkreqprot",
+                "extended_socket_class",
+                "file",
+                "filesystem",
+                "fs_filesystem",
+                "glblub",
+                "inet_socket/tcp",
+                "inet_socket/udp",
+                "ioctl",
+                "key_socket",
+                "keys",
+                "mac_admin",
+                "mmap",
+                "msg",
+                "nlmsg",
+                "nnp_nosuid*",
+                "notify",
+                "overlay",
+                "perf_event",
+                "rxdir",
+                "sem",
+                "shm",
+                "sysctl",
+                "tun_tap",
+                "userfaultfd",
+                "watchkey",
+
+                // keep-sorted end
+            ],
+        },
+        {
+            type: "skip",
+            matchers: [
+                // TODO: https://fxbug.dev/319480589 - Starnix does not support dynamic kernel module loading.
+                "module_load",
+            ],
+        },
+    ],
+}

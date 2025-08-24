@@ -1,0 +1,38 @@
+[
+    {
+        "node": "isp",
+        "tests": [
+            {
+                "name": "Match",
+                "expected": "match",
+                "device": {
+                    "fuchsia.BIND_PROTOCOL": "fuchsia.isp.BIND_PROTOCOL.DEVICE"
+                }
+            }
+        ]
+    },
+    {
+        "node": "gdc",
+        "tests": [
+            {
+                "name": "Match",
+                "expected": "match",
+                "device": {
+                    "fuchsia.BIND_PROTOCOL": "fuchsia.camera.BIND_PROTOCOL.GDC"
+                }
+            }
+        ]
+    },
+    {
+        "node": "ge2d",
+        "tests": [
+            {
+                "name": "Match",
+                "expected": "match",
+                "device": {
+                    "fuchsia.BIND_PROTOCOL": "fuchsia.camera.BIND_PROTOCOL.GE2D"
+                }
+            }
+        ]
+    }
+]

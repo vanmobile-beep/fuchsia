@@ -1,0 +1,16 @@
+[
+    {
+        "device": {
+            "fuchsia.hardware.bluetooth.HciService": "fuchsia.bluetooth.BIND_PROTOCOL.DEVICE"
+        },
+        "expected": "abort",
+        "name": "Incorrect_Protocol"
+    },
+    {
+        "device": {
+            "fuchsia.hardware.bluetooth.HciService": "fuchsia.hardware.bluetooth.HciService.ZirconTransport"
+        },
+        "expected": "match",
+        "name": "Correct_Protocol"
+    }
+]

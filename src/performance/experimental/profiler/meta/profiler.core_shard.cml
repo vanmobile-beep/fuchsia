@@ -1,0 +1,46 @@
+// Copyright 2022 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    children: [
+        {
+            name: "profiler",
+            url: "fuchsia-pkg://fuchsia.com/profiler#meta/profiler.cm",
+            environment: "#core-env",
+        },
+    ],
+    offer: [
+        {
+            protocol: [
+                "fuchsia.kernel.DebugResource",
+                "fuchsia.kernel.RootJob",
+                "fuchsia.sys2.LifecycleController",
+                "fuchsia.sys2.LifecycleController.root",
+            ],
+            from: "parent",
+            to: "#profiler",
+        },
+        {
+            protocol: [ "fuchsia.sys2.RealmQuery.root" ],
+            from: "parent",
+            to: "#profiler",
+        },
+        {
+            protocol: [ "fuchsia.test.manager.SuiteRunner" ],
+            from: "#test_manager",
+            to: "#profiler",
+            source_availability: "unknown",
+        },
+        {
+            event_stream: [ "debug_started" ],
+            from: "parent",
+            to: "#profiler",
+        },
+    ],
+    expose: [
+        {
+            protocol: [ "fuchsia.profiling.Controller" ],
+            from: "#profiler",
+        },
+    ],
+}

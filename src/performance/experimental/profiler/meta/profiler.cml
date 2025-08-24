@@ -1,0 +1,51 @@
+// Copyright 2023 The Fuchsia Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    include: [
+        "syslog/client.shard.cml",
+        "trace/client.shard.cml",
+    ],
+    program: {
+        runner: "elf",
+        binary: "bin/profiler",
+        use_next_vdso: "true",
+    },
+    capabilities: [
+        {
+            protocol: [
+                "fuchsia.cpu.profiler.Session",
+                "fuchsia.profiling.Controller",
+            ],
+        },
+    ],
+    use: [
+        {
+            protocol: [
+                "fuchsia.kernel.DebugResource",
+                "fuchsia.kernel.RootJob",
+                "fuchsia.test.manager.SuiteRunner",
+            ],
+        },
+        {
+            protocol: [
+                "fuchsia.sys2.LifecycleController",
+                "fuchsia.sys2.LifecycleController.root",
+                "fuchsia.sys2.RealmQuery.root",
+            ],
+
+            // Optional, since integration tests aren't able to provide this capability
+            availability: "optional",
+        },
+        {
+            event_stream: [ "debug_started" ],
+            from: "parent",
+        },
+    ],
+    expose: [
+        {
+            protocol: "fuchsia.cpu.profiler.Session",
+            from: "self",
+        },
+    ],
+}

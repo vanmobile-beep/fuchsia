@@ -1,0 +1,300 @@
+// Copyright 2023 The Fuchsia Authors.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+{
+    actions: [
+        {
+            type: "expect_pass",
+            matchers: [
+                "*",
+            ],
+        },
+        {
+            type: "expect_failure",
+            matchers: [
+                "add_key01",
+                "add_key03",
+                "adjtimex01",
+                "adjtimex02",
+                "adjtimex03",
+                "clock_adjtime01",
+                "clock_adjtime02",
+                "clock_settime01",
+                "clock_settime02",
+
+                // TODO(https://fxbug.dev/42066087): Requires CLONE_VM without CLONE_THREAD.
+                // Currently, we implement this combination of flags by making a copy-on-write
+                // clone of the VM, which is insufficient to pass this test because the test uses
+                // a volatile write to communicate the status of the child process.
+                "clone05",
+
+                // Requires CLONE_NEWNET. In order to implement CLONE_NEWNET, we would need to
+                // support network namespaces. Additionally, even if we supported network
+                // namespaces, this test would still fail until we implement CLONE_VM without
+                // CLONE_THREAD because the test uses a shared VM to send back the result.
+                "clone09",
+                "cpuacct_1_1",
+                "cve-2015-7550",
+                "cve-2016-5195",
+                "cve-2016-9604",
+                "cve-2016-9793",
+                "cve-2017-12192",
+                "cve-2017-12193",
+                "cve-2017-15274",
+                "cve-2017-15299",
+                "cve-2017-15951",
+                "cve-2017-17807",
+                "cve-2017-18075",
+                "cve-2017-6951",
+                "cve-2017-7308",
+                "cve-2017-7472",
+                "cve-2018-1000199",
+                "cve-2018-11508",
+                "cve-2018-19854",
+                "cve-2018-5803",
+                "cve-2018-8897",
+                "cve-2018-9568",
+                "cve-2020-11494",
+                "cve-2021-4034",
+                "cve-2022-2590",
+
+                // Requires SEEK_HOLE.
+                "fallocate04",
+
+                // Fails due to: "No supported filesystems"
+                "getxattr03",
+
+                // Does not run on tmpfs.
+                "fcntl24",
+                "fcntl24_64",
+
+                // Does not run on tmpfs.
+                "fcntl25",
+                "fcntl25_64",
+
+                // Does not run on tmpfs.
+                "fcntl26",
+                "fcntl26_64",
+
+                // 31 requires F_SETSIG.
+                "fcntl31",
+                "fcntl31_64",
+
+                // Does not run on tmpfs.
+                "fcntl32",
+                "fcntl32_64",
+
+                // 33 requires F_GETSIG.
+                "fcntl33",
+                "fcntl33_64",
+
+                // Skipped with tmpfs.
+                "fdatasync03",
+                "fsetxattr02",
+                "futimesat01",
+                "getitimer01",
+
+                // TODO: https://fxbug.dev/287118373 - depends on PRIO_PGRP and PRIO_USER support.
+                "getpriority01", // https://fxbug.dev/287118373
+                "getpriority02", // https://fxbug.dev/287118373
+
+                // Skipped with tmpfs.
+                "ioctl_loop05",
+                "ioprio_get01",
+                "ioprio_set01",
+                "ioprio_set02",
+                "ioprio_set03",
+                "keyctl01",
+                "keyctl03",
+                "keyctl05",
+                "keyctl06",
+                "leapsec01",
+                "madvise02",
+                "madvise08",
+                "membarrier01",
+                "mincore01",
+                "mincore02",
+                "mincore03",
+                "mincore04",
+                "mlock201",
+                "mlock203",
+                "mlockall01",
+                "mlockall02",
+                "mlockall03",
+                "mmap12",
+                "mmap14",
+                "mount02",
+                "mount04",
+                "mount06",
+                "mprotect01",
+                "mprotect05",
+                "msync03",
+                "msync04",
+                "munlockall01",
+
+                // Needs /proc/sys/fs/pipe-user-pages-soft
+                "pipe15",
+                "pivot_root01",
+                "prctl01",
+                "prctl02",
+                "prctl07",
+                "prctl08",
+                "prctl10",
+                "ptrace10",
+                "pwritev03",
+                "pwritev03_64",
+                "quotactl04",
+                "quotactl08",
+                "quotactl09",
+
+                // Depends on IO stats in /proc/<pid>/io .
+                "readahead02",
+                "remap_file_pages02",
+                "request_key01",
+                "request_key02",
+                "request_key03",
+                "request_key04",
+                "request_key05",
+                "request_key06",
+                "runpwtests03",
+                "runpwtests06",
+
+                // TODO: https://fxbug.dev/287120797 - maybe we'll implement sched_getattr?
+                "sched_getattr01", // https://fxbug.dev/287120797
+                "sched_getattr02", // https://fxbug.dev/287120797
+
+                // TODO: https://fxbug.dev/297292100 - maybe we'll implement sched_rr_get_interval?
+                "sched_rr_get_interval02", // https://fxbug.dev/297292100
+                "sched_rr_get_interval03", // https://fxbug.dev/297292100
+
+                // TODO: https://fxbug.dev/287114492 - maybe we'll implement sched_setattr?
+                "sched_setattr01", // https://fxbug.dev/287114492
+                "seccomp01",
+                "send02",
+                "setitimer01",
+                "setitimer02",
+
+                // TODO: https://fxbug.dev/287121196 - depends on PRIO_PGRP and PRIO_USER support.
+                "setpriority01", // https://fxbug.dev/287121196
+                "setrlimit03",
+                "settimeofday01",
+                "settimeofday02",
+                "setxattr03",
+                "splice07",
+                "sockioctl01",
+                "statx04",
+                "statx06",
+                "statx11",
+                "sync01",
+                "time-schedule01",
+
+                // Depends on real contents in /proc/sys/kernel/perf_event_mlock_kb
+                "cve-2015-3290",
+
+                // Depends on real contents in /proc/sys/net/ipv4/ping_group_range
+                "cve-2017-2671",
+
+                // Needs working sched_getcpu()
+                "perf_event_open02",
+
+                // https://fxbug.dev/42078242
+                "times03",
+                "umount2_01",
+                "umount2_02",
+
+                // These tests fail when an init is run in the container to set up /apex.
+                // TODO(https://fxbug.dev/42080241) re-enable these tests
+                "mmapstress04",
+
+                // TODO(https://fxbug.dev/349188105) these need CLOCK_{PROCESS,THREAD}_CPUTIME_ID
+                "timer_create01",
+                "timer_delete01",
+                "timer_settime02",
+
+                // TODO(https://fxbug.dev/374802310)
+                "inotify03",
+                "inotify12",
+
+                // TODO(https://fxbug.dev/377877724)
+                "getsockopt01",
+                "mlock05",
+                "swapon03",
+                "unlink09",
+
+                // TODO(https://fxbug.dev/287114514)
+                "userfaultfd01",
+
+                // TODO(https://fxbug.dev/399386298): fix and re-enable
+                "ioctl_ficlone02",
+
+                // TODO(https://fxbug.dev/399387742): fix invocation path and re-enable
+                "vma05",
+            ],
+        },
+        {
+            type: "skip",
+            matchers: [
+                // Flaky tests.
+                "cve-2017-17052",
+                "io_pgetevents01",
+                "ptrace06",
+                "recvmsg01",
+                "rename14",
+
+                // Causes an OOM when /dev/loop-control is available.
+                "fallocate05",
+
+                // These tests hang
+                "fork14",
+
+                // TODO(https://fxbug.dev/322874889) requires a working sched_setaffinity
+                "getcpu01",
+
+                // Makes all following tests to fail.
+                "kill10",
+
+                // Times out.
+                "cve-2017-10661",
+
+                // These tests are time-consuming, so they often cause timeouts in the
+                // corresponding suites. Consider moving them to separate bundles.
+                "cve-2011-0999",
+                "cve-2014-0196",
+                "cve-2016-7117",
+                "fs_fill",
+                "fs_inod01",
+                "hackbench01",
+                "hackbench02",
+                "linker01",
+                "mtest06",
+                "nanosleep01",
+
+                // Test sometimes timeout instead of failing
+                "starvation",
+
+                // TODO(https://fxbug.dev/328694820) Re-enable once flake is resolved.
+                "ptrace01",
+
+                // TODO(https://fxbug.dev/353535860) deflake and enable
+                "pidfd_open03",
+
+                // TODO(https://fxbug.dev/) fix upstream test and enable
+                "mmap04",
+
+                // TODO(https://fxbug.dev/374984756) Crashes the kernel in debug builds
+                // (cycle in mutex deps).
+                "inotify08",
+
+                // TODO(https://fxbug.dev/373897750): These tests require cgroups to be unlinkable.
+                "cgroup_core03",
+                "clone303",
+
+                // TODO(https://fxbug.dev/390870202): Re-enable once flake is resolved.
+                "clock_nanosleep02",
+
+                // TODO(https://fxbug.dev/395053835): Re-enable once flake is resolved.
+                "setrlimit01",
+            ],
+        },
+    ],
+}

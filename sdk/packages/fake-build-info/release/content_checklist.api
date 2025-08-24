@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "content": {
+    "files": {
+      "meta/fake_build_info.cm": {
+        "hash": "5df975a216b0103a9c9862901735939fde838a5d85fee1058655a794e5822758"
+      }
+    }
+  }
+}
